@@ -436,20 +436,35 @@
   }
 
   /* ------------------------------------------- CTA abre o popup do Merlin
-     O href do WhatsApp continua sendo o destino real sempre que o Merlin não
-     estiver disponível (sem JS, antes do script carregar, vendor fora). Só
-     interceptamos quando o botão do widget existe no DOM. Links de contato
-     simples (número, e-mail) não entram aqui: quem clica num número espera
-     o WhatsApp, e eles são a rota de escape acessível. */
+     Os CTAs "Solicitar orçamento" abrem sempre o chatbot. Se o clique vem
+     antes de o widget carregar, o js/merlin.js carrega na hora e o popup
+     abre assim que o botão aparece. O href do WhatsApp só vale quando o
+     Merlin não existe (sem JS, script bloqueado) ou não carrega no prazo.
+     Links de contato simples (número, e-mail) não entram aqui: quem clica
+     num número espera o WhatsApp, e eles são a rota de escape acessível. */
+  var abrindo = false;
   document.addEventListener("click", function (e) {
     var cta = e.target.closest && e.target.closest('a.btn[href*="wa.me"]');
-    if (!cta) return;
-    var botao = document.querySelector(".merlin-button-popup");
-    if (!botao) return;
+    if (!cta || !window.brisaMerlin) return;
     e.preventDefault();
     if (cta.closest(".drawer")) closeDrawer(true);
-    if (botao.classList.contains("merlin-hidden")) return;
-    botao.click();
+    if (abrindo) return;
+    var pronto = window.brisaMerlin.botao();
+    if (pronto) {
+      if (!pronto.classList.contains("merlin-hidden")) pronto.click();
+      return;
+    }
+    abrindo = true;
+    cta.setAttribute("aria-busy", "true");
+    window.brisaMerlin.quandoPronto(function (botao) {
+      abrindo = false;
+      cta.removeAttribute("aria-busy");
+      if (botao) {
+        if (!botao.classList.contains("merlin-hidden")) botao.click();
+      } else {
+        window.location.href = cta.href;
+      }
+    });
   });
 
   /* ----------------------------------------- acessibilidade do widget Merlin
